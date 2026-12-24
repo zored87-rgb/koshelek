@@ -172,3 +172,5 @@ h2{font-size:15px;color:var(--mut);font-weight:600;margin:20px 2px 6px;display:f
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .it .emo{flex:none;width:30px;text-align:center}
 [data-look=dopa] #view .hero small{color:var(--on)}
+.newjob.check{margin-bottom:12px}
+.big.wide{width:100%}

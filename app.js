@@ -112,7 +112,7 @@ async function sync(op) {
     syncError = !navigator.onLine || e instanceof TypeError ? 'Нет связи. Записи сохранены в телефоне и уйдут сами.' : e.name === 'TimeoutError' ? 'Таблица долго не отвечает. Записи сохранены в телефоне и уйдут сами.' : e.message;
   }
   syncing = null; done();
-  if (!['add', 'setup', 'job'].includes(tab)) render();
+  if (!['add', 'setup', 'job', 'check'].includes(tab)) render();
   if (again) sync();
   return ok;
 }
@@ -228,7 +228,7 @@ let logMax = 100;
 function viewLog() {
   const days = new Map(), twice = doubles(entries), order = e => (e.id.startsWith('old-') ? e.date.slice(0, 7) : e.date + e.id), all = [...entries].sort((a, b) => order(a) < order(b) ? 1 : -1);
   for (const e of all.slice(0, logMax)) { const k = e.id.startsWith('old-') ? 'm' + e.date.slice(0, 7) : 'd' + e.date; (days.get(k) || days.set(k, []).get(k)).push(e); }
-  return [h('div', { class: 'head' }, h('h1', {}, 'Записи'), gear()), syncCard(),
+  return [h('div', { class: 'head' }, h('h1', {}, 'Записи'), gear()), syncCard(), checkCard(true),
     !days.size && h('p', { class: 'empty-state' }, 'Пока пусто. Первая запись появится здесь.'),
     [...days].map(([k, list]) => {
       const spent = sum(list, e => e.kind === OUT ? e.amount : 0), d = k.slice(1);
@@ -263,10 +263,53 @@ function viewSum() {
     common > 0 && h('p', { class: 'hint' }, `Общие траты за этот месяц, ${euro(common)}, видны в «Вместе»: в таблице не записано, кто платил.`),
     !filter && conf.key && h('button', { class: 'switch', role: 'switch', 'aria-checked': String(!off), onclick: async () => { if (!await sync({ op: 'partial', month, on: !off })) toast(syncError || 'Нет связи'); } },
       h('span', {}, 'Траты записаны полностью', h('small', {}, off ? 'Нет: в среднее этот месяц не входит' : 'Да: месяц входит в среднее')), h('i')),
+    !filter && month === monthOf(today()) && checkCard(),
     !cats.length && !jobs.length && h('p', { class: 'empty-state' }, 'В этом месяце записей нет.'),
     cats.length > 0 && [h('h2', {}, 'На что ушло'), h('div', { class: 'card' }, bars(cats.map(([n, g]) => [n, g.a, Math.round(g.a / out * 100) + '%' + (g.auto ? ', с листа «валенсия»' : '')]), cats[0][1].a))],
     jobs.length > 0 && [h('h2', {}, 'Работа'), h('div', { class: 'card' }, jobs.map(([n, g]) => h('div', { class: 'it' },
       h('span', {}, n, h('small', {}, g.h && g.a ? `${hrs(g.h)}, ${money(Math.round(g.a / g.h * 100) / 100)} в час` : g.h ? hrs(g.h) + ', оплаты пока нет' : 'часы не указаны')), h('b', { class: 'num' }, money(g.a)))))]];
+}
+
+/* ---------- сверка денег: ловит забытые траты ---------- */
+let real = '', rent = null, checked = false;
+const openCheck = async () => { real = ''; rent = null; checked = false; tab = 'check'; render(); await sync(); if (tab === 'check' && !checked && !real && !document.activeElement?.closest('.newjob')) render(); };
+/** onlyLate: напоминание, видно только если после сверки прошла неделя. */
+function checkCard(onlyLate) {
+  if (!conf.key) return null;
+  const c = base.check, ago = c ? dayNo(today()) - dayNo(c.date) : 0;
+  if (onlyLate) return ago >= 7 && h('button', { class: 'sync', onclick: openCheck }, `Деньги не сверяли ${ago} ${plural(ago, 'день', 'дня', 'дней')}. Проверить, не забыли ли что-то`);
+  return h('button', { class: 'switch', onclick: openCheck }, h('span', {}, 'Сверить деньги', h('small', {}, c ? `Последний раз: ${dayName(c.date).toLowerCase()}, было ${money(c.total)}` : 'Найдёт траты, которые забыли записать')), icon('chevron-right'));
+}
+function viewCheck() {
+  const c = base.check, back = () => { tab = 'sum'; month = monthOf(today()); render(); };
+  const fixed = c ? fixedSince(entries, base, today()) : 0, paid = rent ?? (!!c && monthOf(c.date) !== monthOf(today()));
+  const gap = c ? Math.round((expected(entries, c) - (paid ? fixed : 0) - num(real)) * 100) / 100 : 0;
+  const finish = async (say, lost) => {
+    const op = { op: 'check', total: num(real), date: today() };
+    // Недостача записывается до сверки, чтобы в следующий раз не вычлась снова
+    const e = lost && { id: newId(), date: today(), kind: OUT, who: COMMON, cat: 'другое', detail: 'Прочее' + SEP + 'не записано', amount: lost, hours: 0, note: 'разница при сверке' };
+    if (!await sync({ ...op, ts: Date.now() + 1 })) return toast(syncError || 'Нет связи');
+    if (e) put(e);
+    toast(say); back();
+  };
+  const form = h('form', { class: 'newjob check', onsubmit: e => {
+    e.preventDefault();
+    const v = e.target.elements.real.value.replace(/\s/g, '').replace('.', ',');
+    if (!/^\d{1,7}(,\d{1,2})?$/.test(v)) return toast('Введи сумму цифрами');
+    real = v; if (!base.check) return finish('Готово. Через неделю сверим');
+    checked = true; render();
+  } }, h('input', { name: 'real', inputmode: 'decimal', value: real, placeholder: 'Сколько всего, €', 'aria-label': 'Сколько денег сейчас', autocomplete: 'off', oninput: e => { real = e.target.value; } }), h('button', { class: 'chip' }, c ? 'Сравнить' : 'Запомнить'));
+  return [h('div', { class: 'month' }, h('button', { 'aria-label': 'Назад', onclick: back }, icon('chevron-left')), h('h1', {}, 'Сверка'), h('span')), syncCard(),
+    h('p', { class: 'hint' }, 'Сложите все деньги, что есть у вас двоих: карты, наличные, накопления. Каждый раз считайте одно и то же. Перед этим пусть оба откроют приложение, чтобы записи дошли.'),
+    form,
+    checked && [
+      h('div', { class: 'card sum num' }, h('div', {}, 'По записям', h('b', {}, money(Math.round((gap + num(real)) * 100) / 100))), h('div', {}, 'На самом деле', h('b', {}, money(num(real)))),
+        h('div', {}, gap >= 1 ? 'Не хватает' : gap <= -1 ? 'Лишние' : 'Разница', h('b', {}, money(Math.abs(gap))))),
+      fixed > 0 && h('button', { class: 'switch', role: 'switch', 'aria-checked': String(paid), onclick: () => { rent = !paid; render(); } }, h('span', {}, 'Аренда и связь уже оплачены', h('small', {}, `${money(fixed)}, отдельно не записаны`)), h('i')),
+      h('p', { class: 'hint' }, gap >= 1 ? 'Скорее всего, забыли трату. Или работа записана, а деньги за неё ещё не пришли: тогда прибавьте их к сумме.' : gap <= -1 ? 'Денег больше, чем по записям. Скорее всего, забыли записать доход.' : 'Всё сошлось, ничего не забыли.'),
+      Math.abs(gap) >= 1 && h('button', { class: 'big wide', onclick: () => { f = blank(gap > 0 ? OUT : IN); tab = 'add'; render(); } }, 'Вспомнили, записать'),
+      gap >= 1 ? h('button', { class: 'big soft', onclick: () => finish('Записано как «не записано»', gap) }, `Не вспомнили, записать ${money(gap)}`)
+        : h('button', { class: 'big wide' + (gap <= -1 ? ' soft' : ''), onclick: () => finish('Сверено') }, gap <= -1 ? 'Не вспомнили, считать отсюда' : 'Готово')]];
 }
 
 /* ---------- анализ ---------- */
@@ -362,7 +405,7 @@ function viewSetup() {
 }
 
 /* ---------- показ ---------- */
-const VIEWS = { add: viewAdd, log: viewLog, sum: viewSum, stats: viewStats, job: viewJob, setup: viewSetup };
+const VIEWS = { add: viewAdd, log: viewLog, sum: viewSum, stats: viewStats, job: viewJob, check: viewCheck, setup: viewSetup };
 const BAR = { min: ['#FFFFFF', '#0F1113'], dopa: ['#FFD93D', '#24103A'] };
 let shown;
 function render() {
@@ -373,7 +416,7 @@ function render() {
   v.replaceChildren(...VIEWS[tab]().flat(3).filter(Boolean));
   v.scrollTop = keep[0]; if ($('.jobs')) $('.jobs').scrollTop = keep[1]; if ($('.row')) $('.row').scrollLeft = keep[2];
   $('#nav').replaceChildren(...[['add', 'plus', 'Добавить'], ['log', 'list', 'Записи'], ['sum', 'calendar-days', 'Месяц'], ['stats', 'chart-no-axes-column', 'Анализ']].map(([t, i, l]) =>
-    h('button', { 'aria-current': (tab === t || t === 'stats' && tab === 'job' || t === 'log' && tab === 'setup') && 'page', onclick: () => { if (f.id) f = blank(); mergeTo = ''; tab = t; render(); if (t !== 'add') sync(); } }, icon(i), l)));
+    h('button', { 'aria-current': (tab === t || t === 'stats' && tab === 'job' || t === 'log' && tab === 'setup' || t === 'sum' && tab === 'check') && 'page', onclick: () => { if (f.id) f = blank(); mergeTo = ''; tab = t; render(); if (t !== 'add') sync(); } }, icon(i), l)));
 }
 $('#view').addEventListener('pointerdown', () => $('#toast').classList.remove('show'));
 render(); sync();

@@ -13,6 +13,19 @@ function fixedFor(entries, base, m) {
   return Object.entries(base.fixed || {}).filter(([name, v]) => v && !entries.some(e => e.kind === OUT && e.cat === 'квартира' && monthOf(e.date) === m && e.detail.endsWith(name)));
 }
 
+/** Сколько денег должно быть сейчас: прошлая сверка плюс всё, что записано после неё. Время создания записи зашито в начало id. */
+function expected(entries, check) {
+  const after = e => e.date > check.date || e.date === check.date && !e.id.startsWith('old-') && parseInt(e.id, 36) > check.ts;
+  return check.total + sum(entries.filter(after), e => e.kind === IN ? e.amount : -e.amount);
+}
+/** Аренда и связь, которые не записаны отдельно: за каждый месяц, начавшийся после сверки, иначе за текущий. */
+function fixedSince(entries, base, now) {
+  const cur = monthOf(now); let m = shift(monthOf(base.check.date), 1), s = 0;
+  if (m > cur) m = cur;
+  for (; m <= cur; m = shift(m, 1)) s += sum(fixedFor(entries, base, m), x => x[1]);
+  return s;
+}
+
 function analyse(entries, base, now) {
   const cur = monthOf(now), dates = entries.map(e => e.date).filter(d => d <= now).sort();
   const start = { out: base.start?.out || dates[0] || now, in: base.start?.in || dates[0] || now };
