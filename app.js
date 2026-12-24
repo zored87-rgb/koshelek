@@ -1,18 +1,18 @@
 'use strict';
-/* Плитка: название, иконка, уточнения, картинка для яркого оформления. Уточнение = [подпись, строка листа «расходы»]. */
+/* Плитка: название, иконка, уточнения. Уточнение = [подпись, строка листа «расходы»]. */
 const CATS = [
-  ['Продукты', 'shopping-basket', [['', 'еда']], '🛒'],
-  ['Кафе', 'utensils', [['', 'еда']], '🍕'],
-  ['Транспорт', 'bus', [['', 'транспорт']], '🚌'],
-  ['Дом', 'sofa', [['для дома', 'дом'], ['техника', 'техника']], '🛋️'],
-  ['Квартира', 'key-round', [['аренда', 'квартира'], ['коммуналка', 'квартира'], ['связь', 'квартира']], '🔑'],
-  ['Здоровье', 'heart-pulse', [['', 'здоровье']], '💊'],
-  ['Одежда, уход', 'shirt', [['одежда', 'одежда'], ['уход', 'уход']], '👗'],
-  ['Привычки', 'cigarette', [['сигареты', 'сигареты'], ['алкоголь', 'алкоголь']], '🍷'],
-  ['Досуг', 'ticket', [['досуг', 'досуг'], ['театр', 'театр']], '🎟️'],
-  ['Подарки', 'gift', [['', 'подарки']], '🎁'],
-  ['Работа, учёба', 'briefcase', [['для работы', 'работа'], ['учёба', 'развитие']], '💼'],
-  ['Прочее', 'ellipsis', [['другое', 'другое'], ['документы', 'документы'], ['банк', 'банк']], '✨'],
+  ['Продукты', 'shopping-basket', [['', 'еда']]],
+  ['Кафе', 'utensils', [['', 'еда']]],
+  ['Транспорт', 'bus', [['', 'транспорт']]],
+  ['Дом', 'sofa', [['для дома', 'дом'], ['техника', 'техника']]],
+  ['Квартира', 'key-round', [['аренда', 'квартира'], ['коммуналка', 'квартира'], ['связь', 'квартира']]],
+  ['Здоровье', 'heart-pulse', [['', 'здоровье']]],
+  ['Одежда, уход', 'shirt', [['одежда', 'одежда'], ['уход', 'уход']]],
+  ['Привычки', 'cigarette', [['сигареты', 'сигареты'], ['алкоголь', 'алкоголь']]],
+  ['Досуг', 'ticket', [['досуг', 'досуг'], ['театр', 'театр']]],
+  ['Подарки', 'gift', [['', 'подарки']]],
+  ['Работа, учёба', 'briefcase', [['для работы', 'работа'], ['учёба', 'развитие']]],
+  ['Прочее', 'ellipsis', [['другое', 'другое'], ['документы', 'документы'], ['банк', 'банк']]],
 ];
 const MONTHS = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
 const SEP = ' · ', COMMON = 'Общее';
@@ -50,7 +50,7 @@ function h(tag, props = {}, ...kids) {
   e.append(...kids.flat().filter(x => x !== null && x !== undefined && x !== false));
   return e;
 }
-const euro = n => (n < 0 ? '−' : '') + Math.round(Math.abs(n)).toLocaleString('ru-RU') + ' €';
+const euro = (n, sign = '€') => (n < 0 ? '−' : '') + Math.round(Math.abs(n)).toLocaleString('ru-RU') + ' ' + sign;
 const monthName = m => MONTHS[m.slice(5, 7) - 1], cap = t => t[0].toUpperCase() + t.slice(1);
 const plural = (n, a, b, c) => n % 10 === 1 && n % 100 !== 11 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? b : c;
 const icon = n => { const t = document.createElement('template'); t.innerHTML = ICONS[n]; return t.content.firstChild; };
@@ -179,11 +179,12 @@ function remove() {
   render();
 }
 const title = e => e.kind === IN ? e.cat : e.detail || cap(e.cat);
-const art = c => look() === 'dopa' ? h('span', { class: 'emo', 'aria-hidden': 'true' }, c[3]) : icon(c[1]);
-/** Маленький салют после записи, только в ярком оформлении. */
+/** Значок. В дофаминовом оформлении это наклейка: своя форма и пара цветов у каждой категории. */
+const art = (c, name = '') => { const i = CATS.indexOf(c); return h('span', { class: `st c${i < 0 ? [...name].reduce((s, x) => s + x.codePointAt(0), 0) % 13 : i}` }, icon(c[1])); };
+/** Маленький салют после записи, только в дофаминовом оформлении. */
 function cheer() {
   if (look() !== 'dopa' || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
-  const box = h('div', { class: 'cheer', 'aria-hidden': 'true' }, Array.from({ length: 22 }, (_, i) => h('i', { style: `--x:${Math.round(Math.random() * 300 - 150)}px;--y:${Math.round(-120 - Math.random() * 320)}px;--r:${Math.round(Math.random() * 720)}deg;--i:${i % 12}` })));
+  const box = h('div', { class: 'cheer', 'aria-hidden': 'true' }, Array.from({ length: 26 }, (_, i) => h('i', { style: `--x:${Math.round(Math.random() * 300 - 150)}px;--y:${Math.round(-120 - Math.random() * 320)}px;--r:${Math.round(Math.random() * 720)}deg;` , class: `c${i % 12} f${i % 4}` })));
   document.body.append(box); setTimeout(() => box.remove(), 1100);
 }
 
@@ -203,7 +204,7 @@ function viewAdd() {
       ? h('div', { class: 'jobs' }, jobList(f.who).map(j => h('button', { class: 'chip', pressed: f.job === j, onclick: () => pickJob(j) }, j)), f.newJob
         ? h('form', { class: 'newjob', onsubmit: addJob }, h('input', { name: 'job', maxlength: 60, placeholder: 'Как называется работа?', 'aria-label': 'Название работы', autocomplete: 'off', enterkeyhint: 'done' }), h('button', { class: 'chip', 'aria-label': 'Добавить работу' }, icon('check')))
         : h('button', { class: 'chip', onclick: () => { f.newJob = true; render(); $('.newjob input').focus(); } }, icon('plus'), 'Новая работа'))
-      : h('div', { class: 'grid' }, CATS.map((c, i) => h('button', { class: 'tile', style: `--i:${i}`, pressed: f.tile === i, onclick: () => { f.tile = i; f.sub = 0; render(); } }, art(c), c[0]))),
+      : h('div', { class: 'grid' }, CATS.map((c, i) => h('button', { class: `tile c${i}`, pressed: f.tile === i, onclick: () => { f.tile = i; f.sub = 0; render(); $('.tile[aria-pressed=true]').classList.add('pop'); } }, art(c), c[0]))),
     h('div', { class: 'row' },
       subs.map((s, i) => h('button', { class: 'chip', pressed: f.sub === i, onclick: () => { f.sub = i; render(); } }, s[0])),
       h('label', { class: 'chip date' }, icon('calendar'), dayName(date), dateInput),
@@ -234,7 +235,7 @@ function viewLog() {
       const spent = sum(list, e => e.kind === OUT ? e.amount : 0), d = k.slice(1);
       return [h('h2', {}, k[0] === 'm' ? cap(monthName(d)) + ', за весь месяц' : dayName(d), spent ? h('span', { class: 'num' }, '−' + money(spent)) : ''),
         h('div', { class: 'card' }, list.map(e => { const c = CATS.find(x => x[0] === e.detail.split(SEP)[0]) || CATS.find(x => x[2].some(y => y[1] === e.cat)) || CATS[11]; return h('button', { class: 'it', onclick: () => edit(e) },
-          e.kind === IN ? art(['', 'briefcase', [], '💪']) : art(c),
+          e.kind === IN ? art(['', 'briefcase'], e.cat) : art(c),
           h('span', {}, title(e), h('small', {}, [e.who, e.hours && hrs(e.hours), k[0] === 'd' && e.note, e.kind === IN && e.detail, twice.has(e.id) && 'похоже на повтор', pending[e.id] && conf.key && 'ещё не в таблице'].filter(Boolean).join(', '))),
           h('b', { class: 'num' + (e.kind === IN ? ' plus' : '') }, (e.kind === IN ? '+' : '−') + money(e.amount))); }))];
     }),
@@ -243,7 +244,7 @@ function viewLog() {
 
 /* ---------- месяц ---------- */
 const people3 = () => h('div', { class: 'seg' }, ['', ...people].map(p => h('button', { pressed: filter === p, onclick: () => { filter = p; render(); } }, p || 'Вместе')));
-const bars = (rows, max, cls = '') => rows.map(([n, v, sub]) => h('div', { class: 'bar ' + cls }, h('p', {}, h('span', {}, n, sub && h('small', {}, sub)), h('b', { class: 'num' }, euro(v))), h('i', { style: `width:${max ? v / max * 100 : 0}%` })));
+const bars = (rows, max, sign) => rows.map(([n, v, sub]) => h('div', { class: 'bar' }, h('p', {}, h('span', {}, n, sub && h('small', {}, sub)), h('b', { class: 'num' }, euro(v, sign))), h('i', { style: `width:${max ? v / max * 100 : 0}%` })));
 function viewSum() {
   const list = entries.filter(e => monthOf(e.date) === month && (!filter || e.who === filter));
   const fixed = filter ? [] : fixedFor(entries, base, month), group = (k, name) => { const m = new Map(); for (const e of list) if (e.kind === k) { const g = m.get(name(e)) || { a: 0, h: 0 }; g.a += e.amount; g.h += e.hours; m.set(name(e), g); } return m; };
@@ -328,9 +329,38 @@ function monthChart(months) {
       !sel.partial && h('p', {}, h('span', {}, sel.in >= sel.out ? 'Осталось' : 'Из запаса'), euro(Math.abs(sel.in - sel.out)))),
     h('button', { class: 'chip', onclick: () => { month = sel.m; tab = 'sum'; render(); } }, icon('calendar-days'), 'Открыть месяц'));
 }
+/* Прошлые годы: рубли из старых таблиц, с евро не смешиваются */
+let period = 0, pastM = '';
+const periods = () => (base.past || []).length > 0 && h('div', { class: 'row periods' }, [[0, 'Сейчас, €'], ...base.past.map(p => [p.year, (String(p.year) === today().slice(0, 4) ? 'Начало ' : '') + p.year + ', ₽'])]
+  .map(([y, l]) => h('button', { class: 'chip', pressed: period === y, onclick: () => { period = y; pastM = ''; shown = ''; render(); } }, l)));
+function viewPast(p) {
+  const n = p.months.length, total = sum(p.months, x => x.out), avg = n ? total / n : 0, top = Math.max(1, ...p.months.map(x => x.out)), k = p.months.findIndex(x => x.m === pastM), rub = v => euro(v, '₽');
+  const cats = p.cats.map(([c, v]) => [cap(c), k < 0 ? sum(v, x => x) / n : v[k]]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]), base1 = sum(cats, x => x[1]) || 1;
+  const jobs = p.jobs.map(([name, s, hours]) => ({ name, s, hours, rate: hours ? s / hours : 0 })).sort((a, b) => b.s - a.s), hours = sum(jobs, x => x.hours), topJob = Math.max(1, ...jobs.map(x => x.s));
+  const span = n ? monthName(p.months[0].m) + (n > 1 ? ' – ' + monthName(p.months[n - 1].m) : '') + ' ' + p.year : '';
+  return [syncCard(), h('h1', {}, 'Анализ'), periods(),
+    n > 0 && [h('section', { class: 'hero' }, h('p', {}, 'Тратили в среднем за месяц'), h('strong', { class: 'num' }, rub(avg)), h('small', {}, span)),
+      h('div', { class: 'pair num' }, h('div', {}, 'Заработок в месяц', h('b', {}, p.avg ? rub(p.avg) : '–')), h('div', {}, 'Потратили всего', h('b', {}, rub(total)))),
+      h('h2', {}, 'Траты по месяцам'), h('div', { class: 'card pad16' },
+        h('div', { class: 'legend' }, h('span', {}, h('i', { class: 'line' }), 'среднее'), h('span', { class: 'top num' }, rub(top))),
+        h('div', { class: 'chart one' }, h('u', { class: 'avg', style: `--a:${avg / top}` }), p.months.map((x, i) => h('button', { pressed: i === k, 'aria-label': `${monthName(x.m)}: потратили ${rub(x.out)}`, onclick: () => { pastM = i === k ? '' : x.m; render(); } },
+          h('span', { class: 'cols' }, h('i', { class: 'out', style: `height:${x.out / top * 100}%` })), h('small', {}, monthName(x.m).slice(0, 3))))),
+        k < 0 ? h('p', { class: 'hint in-card' }, 'Нажми на месяц, чтобы увидеть, на что ушли деньги.')
+          : h('div', { class: 'picked num' }, h('b', {}, cap(monthName(pastM))), h('p', {}, h('span', {}, 'Потратили'), rub(p.months[k].out)), h('p', {}, h('span', {}, p.months[k].out >= avg ? 'Больше среднего на' : 'Меньше среднего на'), rub(Math.abs(p.months[k].out - avg))))),
+      cats.length > 0 && [h('h2', {}, k < 0 ? 'Куда уходило в среднем за месяц' : 'Куда ушло: ' + monthName(pastM)), h('div', { class: 'card' }, bars(cats.map(([c, v]) => [c, v, Math.round(v / base1 * 100) + '%']), cats[0][1], '₽'))]],
+    jobs.length > 0 && [h('h2', {}, 'Работы'), h('div', { class: 'card rates' },
+      h('div', { class: 'big-rate' }, h('b', { class: 'num' }, rub(p.total)), h('small', {}, `за ${hrs(Math.round(hours))}` + (hours ? `, в среднем ${rub(p.total / hours)} в час` : ''))),
+      jobs.map(x => h('div', { class: 'bar rate' }, h('p', {}, h('span', {}, x.name), h('b', { class: 'num' }, rub(x.s))), h('span', { class: 'track' }, h('i', { style: `width:${x.s / topJob * 100}%` })), h('small', {}, x.hours ? `${hrs(x.hours)}, ${rub(x.rate)} в час` : 'часы не указаны')))),
+      h('p', { class: 'hint' }, 'Заработок за этот год записан в таблице общей суммой, поэтому по месяцам его нет.')]];
+}
+/** Приложение открыто без личной ссылки: показать, что делать, а не пустой экран. */
+const connect = name => [h('h1', {}, name), h('div', { class: 'card pad16 connect' }, h('b', {}, 'Таблица не подключена'),
+  h('p', {}, 'Поэтому здесь пусто. Открой свою личную ссылку или вставь её в настройках, и все записи появятся.'), h('button', { class: 'big wide', onclick: () => { tab = 'setup'; render(); } }, 'Подключить'))];
 function viewStats() {
+  const old = (base.past || []).find(p => p.year === period);
+  if (old) return viewPast(old);
   const a = analyse(entries, base, today());
-  if (!a.enough) return [syncCard(), h('h1', {}, 'Анализ'), h('p', { class: 'empty-state' }, 'Нужны хотя бы одна трата и одна работа. Потом здесь появятся средние суммы и цена часа.')];
+  if (!a.enough) return [syncCard(), h('h1', {}, 'Анализ'), periods(), h('p', { class: 'empty-state' }, 'Нужны хотя бы одна трата и одна работа. Потом здесь появятся средние суммы и цена часа.')];
   if (!people.includes(who)) who = conf.who;
   const j = jobStats(entries, who), plus = a.diff >= 0, topRate = Math.max(...j.jobs.map(x => x.rate), 1), cats = new Map();
   for (const [c, v] of a.cats) cats.set(groupOf(c), (cats.get(groupOf(c)) || 0) + v);
@@ -338,9 +368,9 @@ function viewStats() {
   const catRows = [...cats].sort((x, y) => y[1] - x[1]), life = a.avgOut ? a.savings / a.avgOut : 0, left = plus ? 0 : a.savings / -a.diff;
   const skipped = a.months.filter(x => x.partial).map(x => monthName(x.m));
   const months = n => { const r = Math.floor(n); return r + ' ' + plural(r, 'месяц', 'месяца', 'месяцев'); };
-  return [syncCard(),
-    h('section', { class: 'hero' }, h('p', {}, plus ? 'Зарабатываете больше, чем тратите' : 'Тратите больше, чем зарабатываете'),
-      h('strong', { class: 'num' }, (plus ? '+' : '−') + euro(Math.abs(a.diff))), h('small', {}, 'в среднем за месяц')),
+  return [syncCard(), h('h1', {}, 'Анализ'), periods(),
+    h('section', { class: 'hero ' + (plus ? 'good' : 'bad') }, h('p', {}, plus ? 'Зарабатываете больше, чем тратите' : 'Тратите больше, чем зарабатываете'),
+      h('strong', { class: 'num' }, (plus ? '+' : '−') + euro(Math.abs(a.diff))), h('small', {}, 'в среднем за месяц, ' + today().slice(0, 4))),
     h('div', { class: 'pair num' }, h('div', {}, 'Заработок в месяц', h('b', {}, euro(a.avgIn))), h('div', {}, 'Траты в месяц', h('b', {}, euro(a.avgOut)))),
     skipped.length > 0 && h('p', { class: 'hint' }, `Траты за ${skipped.join(', ')} внесены не полностью и в среднее не входят.`),
     h('h2', {}, 'По месяцам'), monthChart(a.months),
@@ -389,7 +419,7 @@ function viewSetup() {
   const pick = (k, v) => () => { conf[k] = v; store('conf', conf); if (k === 'who') f = blank(); render(); };
   return [h('div', { class: 'month' }, h('button', { 'aria-label': 'Назад', onclick: () => { tab = 'log'; render(); } }, icon('chevron-left')), h('h1', {}, 'Настройки'), h('span')),
     h('h2', {}, 'Оформление'),
-    h('div', { class: 'looks' }, [['min', 'Спокойное'], ['dopa', 'Яркое']].map(([k, l]) => h('button', { class: 'look ' + k, pressed: look() === k, onclick: pick('look', k) }, h('span', {}, h('i'), h('i'), h('i')), l))),
+    h('div', { class: 'looks' }, [['min', 'Билет и чек'], ['dopa', 'Дофамин']].map(([k, l]) => h('button', { class: 'look ' + k, pressed: look() === k, onclick: pick('look', k) }, h('span', {}, h('i'), h('i'), h('i')), l))),
     h('h2', {}, 'Чей это телефон'),
     h('div', { class: 'seg' }, people.map(p => h('button', { pressed: conf.who === p, onclick: pick('who', p) }, p))),
     h('h2', {}, 'Таблица'),
@@ -406,14 +436,17 @@ function viewSetup() {
 
 /* ---------- показ ---------- */
 const VIEWS = { add: viewAdd, log: viewLog, sum: viewSum, stats: viewStats, job: viewJob, check: viewCheck, setup: viewSetup };
-const BAR = { min: ['#FFFFFF', '#0F1113'], dopa: ['#FFD93D', '#24103A'] };
+const BAR = { min: { '': '#D9DEDC' }, dopa: { add: '#2F4BFF', log: '#FF5FAE', sum: '#FF7A1A', stats: '#B98AFF', setup: '#FFD21F' } }, HOME = { job: 'stats', check: 'sum' };
 let shown;
 function render() {
-  if (document.documentElement.dataset.look !== look()) { document.documentElement.dataset.look = look(); for (const m of document.querySelectorAll('meta[name=theme-color]')) m.content = BAR[look()][m.media.includes('dark') ? 1 : 0]; }
+  const root = document.documentElement.dataset, page = HOME[tab] || tab;
+  root.look = look(); root.tab = page;
+  for (const m of document.querySelectorAll('meta[name=theme-color]')) m.content = m.media.includes('dark') ? (look() === 'dopa' ? '#1B0B33' : '#0E100F') : BAR[look()][page] || BAR[look()][''];
   const v = $('#view'), keep = shown === tab ? [v.scrollTop, $('.jobs')?.scrollTop, $('.row')?.scrollLeft] : [0, 0, 0];
   shown = tab;
   v.className = tab === 'add' ? 'add' + (f.kind === IN ? ' in' : '') : '';
-  v.replaceChildren(...VIEWS[tab]().flat(3).filter(Boolean));
+  const lost = !conf.key && !entries.length && { log: 'Записи', sum: 'Месяц', stats: 'Анализ' }[tab];
+  v.replaceChildren(...(lost ? connect(lost) : VIEWS[tab]()).flat(4).filter(Boolean));
   v.scrollTop = keep[0]; if ($('.jobs')) $('.jobs').scrollTop = keep[1]; if ($('.row')) $('.row').scrollLeft = keep[2];
   $('#nav').replaceChildren(...[['add', 'plus', 'Добавить'], ['log', 'list', 'Записи'], ['sum', 'calendar-days', 'Месяц'], ['stats', 'chart-no-axes-column', 'Анализ']].map(([t, i, l]) =>
     h('button', { 'aria-current': (tab === t || t === 'stats' && tab === 'job' || t === 'log' && tab === 'setup' || t === 'sum' && tab === 'check') && 'page', onclick: () => { if (f.id) f = blank(); mergeTo = ''; tab = t; render(); if (t !== 'add') sync(); } }, icon(i), l)));
