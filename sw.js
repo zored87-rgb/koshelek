@@ -1,5 +1,5 @@
 // Вся версия приложения хранится целиком: файлы разных версий не смешиваются. При выкладке поднять номер.
-const C = 'koshelek-6';
+const C = 'koshelek-7';
 const CORE = ['./', 'style.css', 'icons.js', 'stats.js', 'tables.js', 'app.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png',
   'fonts/dela-cyrillic.woff2', 'fonts/dela-latin.woff2', 'fonts/sofia-cyrillic.woff2', 'fonts/sofia-latin.woff2'];
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));

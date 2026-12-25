@@ -33,7 +33,7 @@ function readLink(link) {
   return API_OK.test(api) && key ? { api, key, who: q.get('u') } : null;
 }
 const invite = readLink(location.hash);
-if (invite && (invite.api !== conf.api || invite.key !== conf.key) && (!conf.key || confirm('Телефон уже подключён к таблице. Подключить к другой, из этой ссылки?'))) { conf = invite; store('conf', conf); }
+if (invite && (invite.api !== conf.api || invite.key !== conf.key) && (!conf.key || invite.key === conf.key || confirm('Телефон уже подключён к таблице. Подключить к другой, из этой ссылки?'))) { conf = { ...conf, ...invite }; store('conf', conf); }
 if (!people.includes(conf.who)) conf.who = people[0];
 // Оформление у каждого телефона своё: у Крис яркое, у Кристиана спокойное, пока не выбрали сами
 const look = () => conf.look || (conf.who === 'Крис' ? 'dopa' : 'min');
@@ -102,7 +102,7 @@ async function send(body, tries) {
 async function whyNoNet() {
   if (!navigator.onLine) return 'Нет связи.';
   const up = (url, opt) => ask(url, { cache: 'no-store', ...opt }, 8000).then(() => true, () => false);
-  if (await up(conf.api, { mode: 'no-cors' })) return 'Интернет есть, но таблица не ответила. Если повторяется, открой свою личную ссылку из таблицы ещё раз.';
+  if (await up(conf.api, { mode: 'no-cors' })) return 'Интернет есть, но таблица не ответила. Если повторяется, возьми в таблице новую личную ссылку (меню «Кошелёк») и вставь её в настройках.';
   if (await up('sw.js?' + Date.now())) return 'Интернет есть, но телефон не пускает приложение к Google. Проверь VPN и блокировщик рекламы.';
   return 'Нет связи.';
 }
