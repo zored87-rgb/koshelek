@@ -462,8 +462,8 @@ function viewSetup() {
 }
 
 /* ---------- показ ---------- */
-const VIEWS = { add: viewAdd, log: viewLog, sum: viewSum, stats: viewStats, job: viewJob, check: viewCheck, setup: viewSetup };
-const BAR = { min: { '': '#D9DEDC' }, dopa: { add: '#2F4BFF', log: '#FF5FAE', sum: '#FF7A1A', stats: '#B98AFF', setup: '#FFD21F' } }, HOME = { job: 'stats', check: 'sum' };
+const VIEWS = { add: viewAdd, log: viewLog, sum: viewSum, stats: viewStats, sheets: viewSheets, job: viewJob, check: viewCheck, setup: viewSetup };
+const BAR = { min: { '': '#D9DEDC' }, dopa: { add: '#2F4BFF', log: '#FF5FAE', sum: '#FF7A1A', stats: '#B98AFF', sheets: '#43E08D', setup: '#FFD21F' } }, HOME = { job: 'stats', check: 'sum' };
 let shown;
 function render() {
   const root = document.documentElement.dataset, page = HOME[tab] || tab;
@@ -472,11 +472,11 @@ function render() {
   const v = $('#view'), keep = shown === tab ? [v.scrollTop, $('.jobs')?.scrollTop, $('.row')?.scrollLeft] : [0, 0, 0];
   shown = tab;
   v.className = tab === 'add' ? 'add' + (f.kind === IN ? ' in' : '') : '';
-  const lost = !conf.key && !entries.length && { log: 'Записи', sum: 'Месяц', stats: 'Анализ' }[tab];
+  const lost = !conf.key && !entries.length && { log: 'Записи', sum: 'Месяц', stats: 'Анализ', sheets: 'Таблицы' }[tab];
   v.replaceChildren(...(lost ? connect(lost) : VIEWS[tab]()).flat(4).filter(Boolean));
   v.scrollTop = keep[0]; if ($('.jobs')) $('.jobs').scrollTop = keep[1]; if ($('.row')) $('.row').scrollLeft = keep[2];
-  $('#nav').replaceChildren(...[['add', 'plus', 'Добавить'], ['log', 'list', 'Записи'], ['sum', 'calendar-days', 'Месяц'], ['stats', 'chart-no-axes-column', 'Анализ']].map(([t, i, l]) =>
-    h('button', { 'aria-current': (tab === t || t === 'stats' && tab === 'job' || t === 'log' && tab === 'setup' || t === 'sum' && tab === 'check') && 'page', onclick: () => { if (f.id) f = blank(); mergeTo = ''; tab = t; render(); if (t !== 'add') sync(); } }, icon(i), l)));
+  $('#nav').replaceChildren(...[['add', 'plus', 'Добавить'], ['log', 'list', 'Записи'], ['sum', 'calendar-days', 'Месяц'], ['stats', 'chart-no-axes-column', 'Анализ'], ['sheets', 'sheet', 'Таблицы']].map(([t, i, l]) =>
+    h('button', { 'aria-current': (tab === t || t === 'stats' && tab === 'job' || t === 'log' && tab === 'setup' || t === 'sum' && tab === 'check') && 'page', onclick: () => { if (f.id) f = blank(); mergeTo = ''; if (t === 'sheets') { sheet = ''; pick = {}; shown = ''; } tab = t; render(); if (t !== 'add') sync(); } }, icon(i), l)));
 }
 $('#view').addEventListener('pointerdown', () => $('#toast').classList.remove('show'));
 render(); sync();
