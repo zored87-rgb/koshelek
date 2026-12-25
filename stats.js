@@ -1,6 +1,6 @@
 'use strict';
 /* Расчёты без экрана: на вход записи и настройки таблицы, на выход числа. */
-const OUT = 'расход', IN = 'доход', PER_MONTH = 30.41; // столько же дней в месяце считает сама таблица
+const OUT = 'расход', IN = 'доход', DEBT = 'долг', PER_MONTH = 30.41; // столько же дней в месяце считает сама таблица
 const monthOf = d => d.slice(0, 7);
 const shift = (m, d) => { const x = new Date(Date.UTC(+m.slice(0, 4), m.slice(5) - 1 + d, 1)); return x.toISOString().slice(0, 7); };
 const daysIn = m => new Date(Date.UTC(+m.slice(0, 4), +m.slice(5), 0)).getUTCDate();
@@ -16,7 +16,7 @@ function fixedFor(entries, base, m) {
 /** Сколько денег должно быть сейчас: прошлая сверка плюс всё, что записано после неё. Время создания записи зашито в начало id. */
 function expected(entries, check) {
   const after = e => e.date > check.date || e.date === check.date && !e.id.startsWith('old-') && parseInt(e.id, 36) > check.ts;
-  return check.total + sum(entries.filter(after), e => e.kind === IN ? e.amount : -e.amount);
+  return check.total + sum(entries.filter(after), e => e.kind === IN ? e.amount : e.kind === OUT ? -e.amount : 0);
 }
 /** Аренда и связь, которые не записаны отдельно: за каждый месяц, начавшийся после сверки, иначе за текущий. */
 function fixedSince(entries, base, now) {

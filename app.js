@@ -139,7 +139,7 @@ async function sync(op) {
   syncing = null; done();
   clearTimeout(retry); if (lost && !document.hidden) retry = setTimeout(() => sync(), 30000);
   if ($('#state')) $('#state').textContent = state();
-  if (!['add', 'setup', 'job', 'check'].includes(tab)) render();
+  if (!['add', 'setup', 'job', 'check', 'debt'].includes(tab)) render();
   if (again) sync();
   return ok;
 }
@@ -205,7 +205,7 @@ function remove() {
   if (old) { put({ id: old.id, deleted: true }); toast('Удалено: ' + title(old), 'Вернуть', () => { put(old); render(); }); }
   render();
 }
-const title = e => e.kind === IN ? e.cat : e.detail || cap(e.cat);
+const title = e => e.kind !== OUT ? e.cat : e.detail || cap(e.cat);
 /** Значок. В дофаминовом оформлении это наклейка: своя форма и пара цветов у каждой категории. */
 const art = (c, name = '') => { const i = CATS.indexOf(c); return h('span', { class: `st c${i < 0 ? [...name].reduce((s, x) => s + x.codePointAt(0), 0) % 13 : i}` }, icon(c[1])); };
 /** Маленький салют после записи, только в дофаминовом оформлении. */
@@ -254,9 +254,9 @@ function syncCard() {
 const gear = () => h('button', { class: 'gear', 'aria-label': 'Настройки', onclick: () => { tab = 'setup'; render(); } }, icon('settings'));
 let logMax = 100;
 function viewLog() {
-  const days = new Map(), twice = doubles(entries), order = e => (e.id.startsWith('old-') ? e.date.slice(0, 7) : e.date + e.id), all = [...entries].sort((a, b) => order(a) < order(b) ? 1 : -1);
+  const days = new Map(), twice = doubles(entries), order = e => (e.id.startsWith('old-') ? e.date.slice(0, 7) : e.date + e.id), all = entries.filter(e => e.kind !== DEBT).sort((a, b) => order(a) < order(b) ? 1 : -1);
   for (const e of all.slice(0, logMax)) { const k = e.id.startsWith('old-') ? 'm' + e.date.slice(0, 7) : 'd' + e.date; (days.get(k) || days.set(k, []).get(k)).push(e); }
-  return [h('div', { class: 'head' }, h('h1', {}, 'Записи'), gear()), syncCard(), checkCard(true),
+  return [h('div', { class: 'head' }, h('h1', {}, 'Записи'), gear()), syncCard(), checkCard(true), debtCard(),
     !days.size && h('p', { class: 'empty-state' }, 'Пока пусто. Первая запись появится здесь.'),
     [...days].map(([k, list]) => {
       const spent = sum(list, e => e.kind === OUT ? e.amount : 0), d = k.slice(1);
@@ -267,6 +267,32 @@ function viewLog() {
           h('b', { class: 'num' + (e.kind === IN ? ' plus' : '') }, (e.kind === IN ? '+' : '−') + money(e.amount))); }))];
     }),
     all.length > logMax && h('button', { class: 'big soft', onclick: () => { logMax += 200; render(); } }, 'Показать ещё')];
+}
+
+/* ---------- рабочие долги: траты на проекты, которые вернут. В суммы и анализ не входят ---------- */
+const BACK = 'вернули', debts = () => entries.filter(e => e.kind === DEBT), owed = list => Math.round(sum(list.filter(e => e.detail !== BACK), e => e.amount) * 100) / 100;
+let debt = { job: '', amount: '', note: '' };
+const debtCard = () => h('button', { class: 'sync debt', onclick: () => { tab = 'debt'; render(); } }, h('span', {}, 'Рабочие долги', h('small', {}, 'в семейные траты не входят')), h('b', { class: 'num' }, money(owed(debts()))));
+function addDebt(e) {
+  e.preventDefault();
+  const cat = cleanName(debt.job), v = debt.amount.replace(/\s/g, '').replace('.', ',');
+  if (!cat) return toast('Напиши, кто вернёт или что за проект');
+  if (!/^\d{1,6}(,\d{1,2})?$/.test(v) || !num(v)) return toast('Введи сумму цифрами');
+  put({ id: newId(), date: today(), kind: DEBT, who: conf.who, cat, detail: '', amount: num(v), hours: 0, note: debt.note.trim() });
+  debt = { job: '', amount: '', note: '' }; render(); toast(`Записано в долги: ${cat}, ${money(num(v))}`);
+}
+function viewDebt() {
+  const list = debts().sort((a, b) => a.date + a.id < b.date + b.id ? 1 : -1), field = (k, label, more) => h('input', { name: k, value: debt[k], placeholder: label, 'aria-label': label, autocomplete: 'off', oninput: e => { debt[k] = e.target.value; }, ...more });
+  const part = (name, back) => { const l = list.filter(e => (e.detail === BACK) === back); return l.length > 0 && [h('h2', {}, name, h('span', { class: 'num' }, money(sum(l, e => e.amount)))), h('div', { class: 'card' }, l.map(row))]; };
+  const row = e => h('div', { class: 'it' },
+    h('span', {}, e.cat, h('small', { class: 'wrap' }, [dayName(e.date), e.who, e.note, pending[e.id] && conf.key && 'ещё не в таблице'].filter(Boolean).join(', '))),
+    h('b', { class: 'num' }, money(e.amount)),
+    h('button', { class: 'chip', pressed: e.detail === BACK, 'aria-label': `Вернули: ${e.cat}, ${money(e.amount)}`, onclick: () => { put({ ...e, detail: e.detail === BACK ? '' : BACK }); render(); } }, icon('check')),
+    h('button', { class: 'chip', 'aria-label': `Удалить: ${e.cat}, ${money(e.amount)}`, onclick: () => { put({ id: e.id, deleted: true }); render(); toast('Удалено: ' + e.cat, 'Вернуть', () => { put(e); render(); }); } }, icon('trash-2')));
+  return [h('div', { class: 'month' }, h('button', { 'aria-label': 'Назад', onclick: () => { tab = 'log'; render(); } }, icon('chevron-left')), h('h1', {}, 'Рабочие долги'), h('span')), syncCard(),
+    h('p', { class: 'hint' }, 'Купили что-то для работы, и это вернут. Здесь только заметки: в траты, заработок, анализ и сверку они не входят. Когда вернули, нажмите галочку.'),
+    h('form', { class: 'debtform', onsubmit: addDebt }, field('job', 'Проект или кто вернёт', { maxlength: 60 }), field('amount', 'Сумма, €', { inputmode: 'decimal' }), field('note', 'Что купили', { maxlength: 300 }), h('button', { class: 'chip' }, 'Добавить')),
+    part('Ещё должны', false), part('Вернули', true), !list.length && h('p', { class: 'empty-state' }, 'Долгов нет.')];
 }
 
 /* ---------- месяц ---------- */
@@ -462,8 +488,8 @@ function viewSetup() {
 }
 
 /* ---------- показ ---------- */
-const VIEWS = { add: viewAdd, log: viewLog, sum: viewSum, stats: viewStats, sheets: viewSheets, job: viewJob, check: viewCheck, setup: viewSetup };
-const BAR = { min: { '': '#D9DEDC' }, dopa: { add: '#2F4BFF', log: '#FF5FAE', sum: '#FF7A1A', stats: '#B98AFF', sheets: '#43E08D', setup: '#FFD21F' } }, HOME = { job: 'stats', check: 'sum' };
+const VIEWS = { add: viewAdd, log: viewLog, sum: viewSum, stats: viewStats, sheets: viewSheets, job: viewJob, check: viewCheck, debt: viewDebt, setup: viewSetup };
+const BAR = { min: { '': '#D9DEDC' }, dopa: { add: '#2F4BFF', log: '#FF5FAE', sum: '#FF7A1A', stats: '#B98AFF', sheets: '#43E08D', setup: '#FFD21F' } }, HOME = { job: 'stats', check: 'sum', debt: 'log' };
 let shown;
 function render() {
   const root = document.documentElement.dataset, page = HOME[tab] || tab;
@@ -476,7 +502,7 @@ function render() {
   v.replaceChildren(...(lost ? connect(lost) : VIEWS[tab]()).flat(4).filter(Boolean));
   v.scrollTop = keep[0]; if ($('.jobs')) $('.jobs').scrollTop = keep[1]; if ($('.row')) $('.row').scrollLeft = keep[2];
   $('#nav').replaceChildren(...[['add', 'plus', 'Добавить'], ['log', 'list', 'Записи'], ['sum', 'calendar-days', 'Месяц'], ['stats', 'chart-no-axes-column', 'Анализ'], ['sheets', 'sheet', 'Таблицы']].map(([t, i, l]) =>
-    h('button', { 'aria-current': (tab === t || t === 'stats' && tab === 'job' || t === 'log' && tab === 'setup' || t === 'sum' && tab === 'check') && 'page', onclick: () => { if (f.id) f = blank(); mergeTo = ''; if (t === 'sheets') { sheet = ''; pick = {}; shown = ''; } tab = t; render(); if (t !== 'add') sync(); } }, icon(i), l)));
+    h('button', { 'aria-current': (tab === t || t === 'stats' && tab === 'job' || t === 'log' && ['setup', 'debt'].includes(tab) || t === 'sum' && tab === 'check') && 'page', onclick: () => { if (f.id) f = blank(); mergeTo = ''; if (t === 'sheets') { sheet = ''; pick = {}; shown = ''; } tab = t; render(); if (t !== 'add') sync(); } }, icon(i), l)));
 }
 $('#view').addEventListener('pointerdown', () => $('#toast').classList.remove('show'));
 render(); sync();

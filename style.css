@@ -100,6 +100,9 @@ h2{font-size:15px;color:var(--mut);font-weight:600;margin:20px 2px 6px;display:f
 .in-card{margin:10px 0;padding-top:10px;border-top:1px solid var(--line)}
 .pad16{padding:14px}
 .soft{background:var(--card);color:var(--ink);width:100%;margin-top:12px}
+.sync.debt{display:flex;align-items:center;gap:12px;min-height:56px}.sync.debt span{flex:1}.sync.debt small{display:block;color:var(--mut);font-size:13px}
+.it .wrap{white-space:normal}.it>.chip{padding:0 12px;min-width:44px;min-height:44px;justify-content:center;background:var(--track)}.it>.chip[aria-pressed=true]{background:var(--ac);color:var(--on)}
+.debtform{display:grid;grid-template-columns:1fr 110px;gap:8px;margin:12px 0}.debtform input{min-width:0;height:46px;border-radius:12px;background:var(--card);border:1px solid var(--line);padding:0 14px;-webkit-user-select:text;user-select:text}.debtform .chip{min-height:46px;justify-content:center;background:var(--ac);color:var(--on);font-weight:600}
 .newjob{display:flex;gap:8px;width:100%}
 .newjob input{flex:1;min-width:0;height:46px;border-radius:12px;background:var(--card);border:1px solid var(--line);padding:0 14px;-webkit-user-select:text;user-select:text}
 .newjob .chip{min-height:46px;background:var(--ac);color:var(--on);font-weight:600}
@@ -178,7 +181,7 @@ h2{font-size:15px;color:var(--mut);font-weight:600;margin:20px 2px 6px;display:f
 [data-look=min] h1{font-size:38px;line-height:1}
 [data-look=min] .month h1{font-size:32px}
 [data-look=min] h2{color:var(--ink);font:800 25px/1 var(--big);margin:26px 2px 9px;align-items:baseline}
-[data-look=min] :is(.chip,.who,.seg,.seg button,.note,.big,.month button,.newjob input,.newjob .chip,.form input){border-radius:4px}
+[data-look=min] :is(.chip,.who,.seg,.seg button,.note,.big,.month button,.newjob input,.newjob .chip,.debtform input,.form input){border-radius:4px}
 [data-look=min] .seg{background:var(--card);padding:0}
 [data-look=min] .seg button{min-height:46px;font:800 22px/1 var(--big)}
 [data-look=min] .seg [aria-pressed=true]{background:var(--ink);color:var(--card)}
@@ -234,7 +237,7 @@ h2{font-size:15px;color:var(--mut);font-weight:600;margin:20px 2px 6px;display:f
 [data-look=dopa] .seg{background:var(--card);border-radius:24px;padding:4px}
 [data-look=dopa] .seg button{border-radius:20px;font-weight:700}
 [data-look=dopa] .seg [aria-pressed=true]{background:#1B0B33;color:#FFD21F}
-[data-look=dopa] :is(.chip,.who,.month button,.note,.big,.newjob input,.form input){border-radius:24px;font-weight:700}
+[data-look=dopa] :is(.chip,.who,.month button,.note,.big,.newjob input,.debtform input,.form input){border-radius:24px;font-weight:700}
 [data-look=dopa] .chip[aria-pressed=true]{background:#1B0B33;color:#FFD21F}
 [data-look=dopa] .who{background:#FF5FAE;color:#1B0B33}
 /* Сумма: жёлтая плоскость с цветком за краем */
