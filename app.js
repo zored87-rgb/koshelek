@@ -19,6 +19,9 @@ const SEP = ' · ', COMMON = 'Общее';
 /** Строка листа «расходы» → плитка. Еда из прошлых месяцев не делится на продукты и кафе. */
 const groupOf = cat => cat === 'еда' ? 'Еда' : (CATS.find(c => c[2].some(x => x[1] === cat)) || ['Прочее'])[0];
 
+/** Сим-карты в сводке отдельно от аренды. */
+const fixedName = n => n === 'связь' ? 'Сим-карты' : 'Квартира';
+
 /* ---------- хранение ---------- */
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem('k.' + k)) ?? d; } catch { return d; } };
 const store = (k, v) => localStorage.setItem('k.' + k, JSON.stringify(v));
@@ -301,8 +304,8 @@ const bars = (rows, max, sign) => rows.map(([n, v, sub]) => h('div', { class: 'b
 function viewSum() {
   const list = entries.filter(e => monthOf(e.date) === month && (!filter || e.who === filter));
   const fixed = filter ? [] : fixedFor(entries, base, month), group = (k, name) => { const m = new Map(); for (const e of list) if (e.kind === k) { const g = m.get(name(e)) || { a: 0, h: 0 }; g.a += e.amount; g.h += e.hours; m.set(name(e), g); } return m; };
-  const catMap = group(OUT, e => e.detail.split(SEP)[0] || groupOf(e.cat));
-  if (fixed.length) { const g = catMap.get('Квартира') || { a: 0 }; g.a += sum(fixed, x => x[1]); g.auto = true; catMap.set('Квартира', g); }
+  const catMap = group(OUT, e => e.cat === 'квартира' ? fixedName(e.detail.split(SEP).pop()) : e.detail.split(SEP)[0] || groupOf(e.cat));
+  for (const [name, v] of fixed) { const k = fixedName(name), g = catMap.get(k) || { a: 0 }; g.a += v; g.auto = true; catMap.set(k, g); }
   const cats = [...catMap].sort((a, b) => b[1].a - a[1].a), jobs = [...group(IN, e => e.cat)].sort((a, b) => b[1].a - a[1].a);
   const out = sum(cats, c => c[1].a), inc = sum(jobs, j => j[1].a), common = filter ? sum(entries.filter(e => e.kind === OUT && e.who === COMMON && monthOf(e.date) === month), e => e.amount) : 0;
   const off = (base.partial || []).includes(month);
@@ -416,8 +419,8 @@ function viewStats() {
   if (!a.enough) return [syncCard(), h('h1', {}, 'Анализ'), periods(), h('p', { class: 'empty-state' }, 'Нужны хотя бы одна трата и одна работа. Потом здесь появятся средние суммы и цена часа.')];
   if (!people.includes(who)) who = conf.who;
   const j = jobStats(entries, who), plus = a.diff >= 0, topRate = Math.max(...j.jobs.map(x => x.rate), 1), cats = new Map();
-  for (const [c, v] of a.cats) cats.set(groupOf(c), (cats.get(groupOf(c)) || 0) + v);
-  if (a.fixedAvg) cats.set('Квартира', (cats.get('Квартира') || 0) + a.fixedAvg);
+  for (const [c, v] of a.cats) { const k = c === 'связь' ? fixedName(c) : groupOf(c); cats.set(k, (cats.get(k) || 0) + v); }
+  for (const [name, v] of a.fixedBy) cats.set(fixedName(name), (cats.get(fixedName(name)) || 0) + v);
   const catRows = [...cats].sort((x, y) => y[1] - x[1]), life = a.avgOut ? a.savings / a.avgOut : 0, left = plus ? 0 : a.savings / -a.diff;
   const skipped = a.months.filter(x => x.partial).map(x => monthName(x.m));
   const months = n => { const r = Math.floor(n); return r + ' ' + plural(r, 'месяц', 'месяца', 'месяцев'); };

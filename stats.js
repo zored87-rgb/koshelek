@@ -42,11 +42,12 @@ function analyse(entries, base, now) {
   const avg = (v, span) => v / Math.max(span, 1);
   const okMonth = new Set(used.map(x => x.m)), outs = entries.filter(e => e.kind === OUT && okMonth.has(monthOf(e.date)));
   const cats = new Map();
-  for (const e of outs) cats.set(e.cat, (cats.get(e.cat) || 0) + e.amount);
+  for (const e of outs) { const c = e.cat === 'квартира' && e.detail.endsWith('связь') ? 'связь' : e.cat; cats.set(c, (cats.get(c) || 0) + e.amount); }
   const fixedAvg = used.length ? sum(used, x => x.fixed) / used.length : 0;
+  const by = new Map(); for (const x of used) for (const [n, v] of fixedFor(entries, base, x.m)) by.set(n, (by.get(n) || 0) + v / used.length);
   const avgIn = avg(sum(months, x => x.in), inSpan), avgOut = avg(sum(outs, e => e.amount), outSpan) + fixedAvg;
   const work = entries.filter(e => e.kind === IN), hours = sum(work, e => e.hours), rate = hours ? sum(work, e => e.amount) / hours : 0;
-  return { months, used, avgIn, avgOut, fixedAvg, diff: avgIn - avgOut, cats: [...cats].map(([c, a]) => [c, avg(a, outSpan)]).sort((a, b) => b[1] - a[1]), hours, rate, savings: base.savings || 0, needHours: rate ? avgOut / rate : 0, avgHours: avg(hours, inSpan), enough: outs.length > 0 && work.length > 0 };
+  return { months, used, avgIn, avgOut, fixedBy: [...by], diff: avgIn - avgOut, cats: [...cats].map(([c, a]) => [c, avg(a, outSpan)]).sort((a, b) => b[1] - a[1]), hours, rate, savings: base.savings || 0, needHours: rate ? avgOut / rate : 0, avgHours: avg(hours, inSpan), enough: outs.length > 0 && work.length > 0 };
 }
 
 /** Цена часа по работам одного человека. Совет даётся только там, где набралось 10 часов. */
