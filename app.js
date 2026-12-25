@@ -84,19 +84,43 @@ function put(change) {
   store('entries', entries); store('pending', pending);
   sync();
 }
+/** Запрос с пределом по времени, ответ сразу дочитан: связь рвётся и посередине. Без AbortSignal.timeout: на iPhone до iOS 16 его нет. */
+async function ask(url, opt, ms) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
+  try { const r = await fetch(url, { ...opt, signal: c.signal }); return { ok: r.ok, status: r.status, text: await r.text() }; }
+  catch (e) { throw Object.assign(new Error(c.signal.aborted ? 'Таблица долго не отвечает.' : ''), { net: true, slow: c.signal.aborted }); }
+  finally { clearTimeout(t); }
+}
+/** Телефон часто роняет первый запрос после сна или смены сети, поэтому пробуем трижды. Действия (op) не повторяем: они могли уже выполниться. */
+async function send(body, tries) {
+  for (let i = 1; ; i++) {
+    try { return await ask(conf.api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body }, 60000); } // text/plain: на предварительный запрос Apps Script не отвечает
+    catch (e) { if (e.slow || i >= tries || !navigator.onLine) throw e; await new Promise(r => { wake = r; setTimeout(r, i * 1500); }); }
+  }
+}
+/** Что именно не работает: таблица, доступ к Google или весь интернет. */
+async function whyNoNet() {
+  if (!navigator.onLine) return 'Нет связи.';
+  const up = (url, opt) => ask(url, { cache: 'no-store', ...opt }, 8000).then(() => true, () => false);
+  if (await up(conf.api, { mode: 'no-cors' })) return 'Интернет есть, но таблица не ответила. Если повторяется, открой свою личную ссылку из таблицы ещё раз.';
+  if (await up('sw.js?' + Date.now())) return 'Интернет есть, но телефон не пускает приложение к Google. Проверь VPN и блокировщик рекламы.';
+  return 'Нет связи.';
+}
+let retry = 0, wake;
+const state = () => conf.key ? syncError || (Object.keys(pending).length ? 'Есть записи, которые ещё не ушли в таблицу.' : 'Подключена, всё отправлено.') : 'Не подключена. Открой таблицу на компьютере: меню «Кошелёк» → «Ссылки для телефонов». Скопируй свою ссылку и вставь сюда.';
+
 /** Отправляет накопленное и забирает общее. op = действие, которому нужна связь. Возвращает true, если таблица ответила. */
 async function sync(op) {
   if (!conf.api || !conf.key) return false;
-  while (syncing) { if (!op) return false; await syncing; }
+  while (syncing) { if (!op) { wake?.(); return false; } await syncing; }
   let done;
   syncing = new Promise(r => { done = r; });
   const sent = { ...pending };
-  let again = false, ok = false;
+  let again = false, ok = false, lost = false;
   try {
-    // text/plain: иначе браузер шлёт предварительный запрос, на который Apps Script не отвечает
-    const r = await fetch(conf.api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: conf.key, changes: Object.values(sent), op }), signal: AbortSignal.timeout(60000) });
+    const r = await send(JSON.stringify({ key: conf.key, changes: Object.values(sent), op }), op ? 1 : 3);
     if (!r.ok) throw new Error('Таблица ответила ошибкой ' + r.status);
-    const a = await r.json().catch(() => { throw new Error('Таблица ответила непонятно. Проверь ссылку подключения.'); });
+    let a; try { a = JSON.parse(r.text); } catch { throw new Error('Таблица ответила непонятно. Проверь ссылку подключения.'); }
     if (!a.ok) throw new Error(a.error);
     const bad = new Map(a.rejected.map(x => [x.id, x.why]));
     for (const id in sent) if (pending[id] === sent[id] && !bad.has(id)) delete pending[id];
@@ -109,9 +133,12 @@ async function sync(op) {
     again = mine.some(e => sent[e.id] !== e);
     ok = true;
   } catch (e) {
-    syncError = !navigator.onLine || e instanceof TypeError ? 'Нет связи. Записи сохранены в телефоне и уйдут сами.' : e.name === 'TimeoutError' ? 'Таблица долго не отвечает. Записи сохранены в телефоне и уйдут сами.' : e.message;
+    const bug = !e.net && e.name !== 'Error'; lost = !!e.net; if (bug) console.error(e);
+    syncError = e.net ? (e.slow ? e.message : await whyNoNet()) + ' Записи сохранены в телефоне и уйдут сами.' : bug ? 'Сбой в приложении: ' + e.message : e.message;
   }
   syncing = null; done();
+  clearTimeout(retry); if (lost && !document.hidden) retry = setTimeout(() => sync(), 30000);
+  if ($('#state')) $('#state').textContent = state();
   if (!['add', 'setup', 'job', 'check'].includes(tab)) render();
   if (again) sync();
   return ok;
@@ -423,7 +450,7 @@ function viewSetup() {
     h('h2', {}, 'Чей это телефон'),
     h('div', { class: 'seg' }, people.map(p => h('button', { pressed: conf.who === p, onclick: pick('who', p) }, p))),
     h('h2', {}, 'Таблица'),
-    h('p', { class: 'hint' }, conf.key ? syncError || (Object.keys(pending).length ? 'Есть записи, которые ещё не ушли в таблицу.' : 'Подключена, всё отправлено.') : 'Не подключена. Открой таблицу на компьютере: меню «Кошелёк» → «Ссылки для телефонов». Скопируй свою ссылку и вставь сюда.'),
+    h('p', { class: 'hint', id: 'state' }, state()),
     h('form', { class: 'newjob', onsubmit: async e => {
       e.preventDefault();
       const c = readLink(e.target.elements.link.value);
